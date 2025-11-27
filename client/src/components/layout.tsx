@@ -57,26 +57,28 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="container flex h-16 items-center justify-between px-4 md:px-8">
           
           {/* Mobile Menu Trigger */}
-          <div className="md:hidden mr-2">
-            <Sheet>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon">
-                  <Menu className="h-5 w-5" />
-                  <span className="sr-only">Toggle menu</span>
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left">
-                <div className="flex flex-col space-y-6 mt-6">
-                  <Link href="/">
-                    <a className="font-serif font-bold text-2xl text-primary tracking-tight">
-                      Peer Learning Hub
-                    </a>
-                  </Link>
-                  <NavLinks mobile />
-                </div>
-              </SheetContent>
-            </Sheet>
-          </div>
+          {currentUser && (
+            <div className="md:hidden mr-2">
+              <Sheet>
+                <SheetTrigger asChild>
+                  <Button variant="ghost" size="icon">
+                    <Menu className="h-5 w-5" />
+                    <span className="sr-only">Toggle menu</span>
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="left">
+                  <div className="flex flex-col space-y-6 mt-6">
+                    <Link href="/">
+                      <a className="font-serif font-bold text-2xl text-primary tracking-tight">
+                        Peer Learning Hub
+                      </a>
+                    </Link>
+                    <NavLinks mobile />
+                  </div>
+                </SheetContent>
+              </Sheet>
+            </div>
+          )}
 
           <Link href="/">
             <a className="flex items-center gap-2 font-serif font-bold text-xl text-primary tracking-tight mr-auto md:mr-0">

@@ -10,6 +10,7 @@ import StudentDashboard from "@/pages/student-dashboard";
 import AdminDashboard from "@/pages/admin-dashboard";
 import AdminStudents from "@/pages/admin-students";
 import AdminLessons from "@/pages/admin-lessons";
+import AdminAttendance from "@/pages/admin-attendance";
 import AdminEmail from "@/pages/admin-email";
 import NotFound from "@/pages/not-found";
 
@@ -64,6 +65,9 @@ function Router() {
         </Route>
         <Route path="/admin/lessons">
           <ProtectedRoute component={AdminLessons} role="admin" />
+        </Route>
+        <Route path="/admin/attendance">
+          <ProtectedRoute component={AdminAttendance} role="admin" />
         </Route>
         <Route path="/admin/email">
           <ProtectedRoute component={AdminEmail} role="admin" />

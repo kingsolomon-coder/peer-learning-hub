@@ -197,6 +197,7 @@ interface AppState {
   registerStudent: (user: Omit<User, "id" | "role" | "isActive" | "groupId">) => void;
   updateUser: (id: string, data: Partial<User>) => void;
   setAttendance: (lessonId: string, studentId: string, status: AttendanceStatus) => void;
+  saveLessonAttendance: (lessonId: string, updates: { studentId: string; status: AttendanceStatus }[]) => void;
   addLesson: (lesson: Omit<Lesson, "id">) => void;
   deleteLesson: (id: string) => void;
   
@@ -283,29 +284,92 @@ export const useStore = create<AppState>((set, get) => ({
   },
 
   setAttendance: (lessonId, studentId, status) => {
-    set(state => {
-      const existing = state.attendance.find(a => a.lessonId === lessonId && a.studentId === studentId);
+    get().saveLessonAttendance(lessonId, [{ studentId, status }]);
+  },
+
+  saveLessonAttendance: (lessonId, updates) => {
+    set((state) => {
       let newAttendance = [...state.attendance];
       
-      if (existing) {
-        newAttendance = newAttendance.map(a => 
-          a.lessonId === lessonId && a.studentId === studentId 
-            ? { ...a, status } 
-            : a
-        );
-      } else {
-        newAttendance.push({
-          id: `a${Date.now()}-${Math.random()}`,
-          lessonId,
-          studentId,
-          status
-        });
-      }
+      updates.forEach(({ studentId, status }) => {
+        const existingIndex = newAttendance.findIndex(a => a.lessonId === lessonId && a.studentId === studentId);
+        if (existingIndex >= 0) {
+          newAttendance[existingIndex] = { ...newAttendance[existingIndex], status };
+        } else {
+          newAttendance.push({
+            id: `a-${Date.now()}-${Math.random()}`,
+            lessonId,
+            studentId,
+            status
+          });
+        }
+      });
       
-      // Recalculate percentage for student... (simplified for mock)
-      // Real app would trigger a specialized calculation function
+      // Logic: Recalculate % and Drop Rule for each affected student
+      const updatedUsers = [...state.users];
       
-      return { attendance: newAttendance };
+      updates.forEach(({ studentId }) => {
+        const studentIndex = updatedUsers.findIndex(u => u.id === studentId);
+        if (studentIndex === -1) return;
+        
+        const student = updatedUsers[studentIndex];
+        
+        // 1. Get all lessons for this student's cohort/level sorted by date
+        const studentLessons = state.lessons
+            .filter(l => l.level === student.level && l.cohort === student.cohort)
+            .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+            
+        // 2. Get all attendance records for this student (using the NEW attendance list)
+        const studentRecords = newAttendance.filter(a => a.studentId === studentId);
+        
+        // 3. Calculate Percentage (based on past/today lessons)
+        const now = new Date();
+        // Include lessons up to end of today (approximate)
+        const pastLessons = studentLessons.filter(l => new Date(l.date) <= now);
+        
+        const presentCount = studentRecords.filter(a => 
+             a.status === 'present' && pastLessons.some(pl => pl.id === a.lessonId)
+        ).length;
+        
+        const totalScorable = pastLessons.length;
+        const percentage = totalScorable > 0 ? Math.round((presentCount / totalScorable) * 100) : 100;
+        
+        // Update percentage
+        updatedUsers[studentIndex] = { ...student, attendancePercentage: percentage };
+        
+        // 4. Drop Rule: If < 10% attendance in last 5 lessons
+        if (pastLessons.length >= 5) {
+           const last5 = pastLessons.slice(-5);
+           const last5Attendance = last5.map(l => {
+              const rec = studentRecords.find(r => r.lessonId === l.id);
+              return rec?.status === 'present';
+           });
+           
+           const presentInLast5 = last5Attendance.filter(p => p).length;
+           // If present in 0 out of 5, that is 0%, which is < 10%
+           if (presentInLast5 === 0) {
+             updatedUsers[studentIndex].isActive = false;
+             updatedUsers[studentIndex].droppedReason = "low attendance";
+             updatedUsers[studentIndex].groupId = undefined; // Remove from group
+             
+             // Also remove from group list in store
+             // (This is a side effect on 'groups' state which we can't easily do inside this map without complex logic)
+             // For simplicity in this mock, we'll handle group removal in a separate pass or just rely on the user.groupId being undefined
+           }
+        }
+      });
+
+      // Handle group cleanup for dropped students
+      const droppedStudentIds = updatedUsers
+        .filter(u => !u.isActive && u.droppedReason === "low attendance")
+        .map(u => u.id);
+
+      const updatedGroups = state.groups.map(g => ({
+        ...g,
+        studentIds: g.studentIds.filter(sid => !droppedStudentIds.includes(sid))
+      }));
+
+      return { attendance: newAttendance, users: updatedUsers, groups: updatedGroups };
     });
   },
 

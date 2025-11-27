@@ -41,6 +41,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <>
                 <Link href="/admin/dashboard"><a className={location === "/admin/dashboard" ? "text-foreground" : "hover:text-foreground"}>Overview</a></Link>
                 <Link href="/admin/students"><a className={location === "/admin/students" ? "text-foreground" : "hover:text-foreground"}>Students</a></Link>
+                <Link href="/admin/attendance"><a className={location === "/admin/attendance" ? "text-foreground" : "hover:text-foreground"}>Attendance</a></Link>
                 <Link href="/admin/lessons"><a className={location === "/admin/lessons" ? "text-foreground" : "hover:text-foreground"}>Lessons</a></Link>
                 <Link href="/admin/email"><a className={location === "/admin/email" ? "text-foreground" : "hover:text-foreground"}>Email</a></Link>
               </>

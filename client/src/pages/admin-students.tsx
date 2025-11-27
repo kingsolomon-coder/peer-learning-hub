@@ -18,17 +18,20 @@ import {
   DropdownMenuSeparator, 
   DropdownMenuTrigger 
 } from "@/components/ui/dropdown-menu";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { MoreHorizontal, Search, Filter, UserX, Shield, ShieldOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function AdminStudents() {
-  const { users, updateUser, groups } = useStore();
+  const { users, updateUser, groups, cohorts } = useStore();
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
+  const [currentCohort, setCurrentCohort] = useState(cohorts[0]);
 
   const filteredUsers = users.filter(u => 
     u.role === "student" && 
+    u.cohort === currentCohort &&
     (u.fullName.toLowerCase().includes(searchTerm.toLowerCase()) || 
      u.email?.toLowerCase().includes(searchTerm.toLowerCase()))
   );
@@ -55,104 +58,121 @@ export default function AdminStudents() {
         <Button>Export CSV</Button>
       </div>
 
-      <div className="flex items-center gap-4">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            type="search"
-            placeholder="Search students..."
-            className="pl-8"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
+      <Tabs defaultValue={currentCohort} onValueChange={setCurrentCohort} className="w-full">
+        <div className="flex items-center justify-between mb-4">
+          <TabsList>
+            {cohorts.map(cohort => (
+              <TabsTrigger key={cohort} value={cohort}>{cohort}</TabsTrigger>
+            ))}
+          </TabsList>
+          
+          <div className="flex items-center gap-4">
+            <div className="relative w-[250px]">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                type="search"
+                placeholder="Search students..."
+                className="pl-8"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+          </div>
         </div>
-        <Button variant="outline" size="icon">
-          <Filter className="h-4 w-4" />
-        </Button>
-      </div>
 
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Level</TableHead>
-              <TableHead>Cohort</TableHead>
-              <TableHead>Group</TableHead>
-              <TableHead>Attendance</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredUsers.map((user) => {
-              const group = groups.find(g => g.id === user.groupId);
-              return (
-                <TableRow key={user.id}>
-                  <TableCell className="font-medium">
-                    <div>{user.fullName}</div>
-                    <div className="text-xs text-muted-foreground">{user.email || "No email"}</div>
-                  </TableCell>
-                  <TableCell>
-                    {user.isActive ? (
-                      <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Active</Badge>
-                    ) : (
-                      <Badge variant="destructive">Dropped</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>{user.level}</TableCell>
-                  <TableCell>{user.cohort}</TableCell>
-                  <TableCell>
-                    {group ? (
-                      <Badge variant="secondary">{group.name}</Badge>
-                    ) : (
-                      <span className="text-muted-foreground text-sm">-</span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <div className={`w-2 h-2 rounded-full ${
-                        (user.attendancePercentage || 0) > 80 ? "bg-green-500" :
-                        (user.attendancePercentage || 0) > 50 ? "bg-yellow-500" : "bg-red-500"
-                      }`} />
-                      {user.attendancePercentage || 0}%
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="h-8 w-8 p-0">
-                          <span className="sr-only">Open menu</span>
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem onClick={() => navigator.clipboard.writeText(user.email || "")}>
-                          Copy Email
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => handlePromote(user.id)}>
-                          <Shield className="mr-2 h-4 w-4" /> Promote to Admin
-                        </DropdownMenuItem>
-                        {user.isActive ? (
-                           <DropdownMenuItem onClick={() => handleDrop(user.id)} className="text-destructive focus:text-destructive">
-                            <UserX className="mr-2 h-4 w-4" /> Drop Student
-                          </DropdownMenuItem>
-                        ) : (
-                           <DropdownMenuItem onClick={() => handleActivate(user.id)}>
-                            <ShieldOff className="mr-2 h-4 w-4" /> Reactivate
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
+        {cohorts.map(cohort => (
+          <TabsContent key={cohort} value={cohort}>
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Level</TableHead>
+                    <TableHead>Group</TableHead>
+                    <TableHead>Attendance</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredUsers.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center text-muted-foreground h-24">
+                        No students found in this cohort.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    filteredUsers.map((user) => {
+                      const group = groups.find(g => g.id === user.groupId);
+                      return (
+                        <TableRow key={user.id}>
+                          <TableCell className="font-medium">
+                            <div>{user.fullName}</div>
+                            <div className="text-xs text-muted-foreground">{user.email || "No email"}</div>
+                          </TableCell>
+                          <TableCell>
+                            {user.isActive ? (
+                              <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Active</Badge>
+                            ) : (
+                              <Badge variant="destructive">Dropped</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell>{user.level}</TableCell>
+                          <TableCell>
+                            {group ? (
+                              <Badge variant="secondary">{group.name}</Badge>
+                            ) : (
+                              <span className="text-muted-foreground text-sm">-</span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <div className={`w-2 h-2 rounded-full ${
+                                (user.attendancePercentage || 0) > 80 ? "bg-green-500" :
+                                (user.attendancePercentage || 0) > 50 ? "bg-yellow-500" : "bg-red-500"
+                              }`} />
+                              {user.attendancePercentage || 0}%
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" className="h-8 w-8 p-0">
+                                  <span className="sr-only">Open menu</span>
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                <DropdownMenuItem onClick={() => navigator.clipboard.writeText(user.email || "")}>
+                                  Copy Email
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={() => handlePromote(user.id)}>
+                                  <Shield className="mr-2 h-4 w-4" /> Promote to Admin
+                                </DropdownMenuItem>
+                                {user.isActive ? (
+                                   <DropdownMenuItem onClick={() => handleDrop(user.id)} className="text-destructive focus:text-destructive">
+                                    <UserX className="mr-2 h-4 w-4" /> Drop Student
+                                  </DropdownMenuItem>
+                                ) : (
+                                   <DropdownMenuItem onClick={() => handleActivate(user.id)}>
+                                    <ShieldOff className="mr-2 h-4 w-4" /> Reactivate
+                                  </DropdownMenuItem>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </TabsContent>
+        ))}
+      </Tabs>
     </div>
   );
 }

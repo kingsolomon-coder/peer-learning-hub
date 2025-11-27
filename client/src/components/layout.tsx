@@ -1,6 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { useStore } from "@/lib/store";
 import { Button } from "@/components/ui/button";
+import { useState } from "react";
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -14,6 +15,7 @@ import { Menu, User as UserIcon, LogOut, LayoutDashboard, BookOpen, Users, Calen
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const { currentUser, logout } = useStore();
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const handleLogout = () => {
     logout();
@@ -30,21 +32,25 @@ export function Layout({ children }: { children: React.ReactNode }) {
         ? "text-foreground font-semibold" 
         : "text-muted-foreground hover:text-foreground transition-colors";
 
+    const handleClick = () => {
+      if (mobile) setSheetOpen(false);
+    };
+
     return (
       <nav className={baseClass}>
         {currentUser?.role === "student" && (
           <>
-            <Link href="/student/dashboard"><a className={linkClass("/student/dashboard")}>Dashboard</a></Link>
-            <Link href="/student/lessons"><a className={linkClass("/student/lessons")}>Lessons</a></Link>
+            <Link href="/student/dashboard" onClick={handleClick}><a className={linkClass("/student/dashboard")}>Dashboard</a></Link>
+            <Link href="/student/lessons" onClick={handleClick}><a className={linkClass("/student/lessons")}>Lessons</a></Link>
           </>
         )}
         {currentUser?.role === "admin" && (
           <>
-            <Link href="/admin/dashboard"><a className={linkClass("/admin/dashboard")}>Overview</a></Link>
-            <Link href="/admin/students"><a className={linkClass("/admin/students")}>Students</a></Link>
-            <Link href="/admin/attendance"><a className={linkClass("/admin/attendance")}>Attendance</a></Link>
-            <Link href="/admin/lessons"><a className={linkClass("/admin/lessons")}>Lessons</a></Link>
-            <Link href="/admin/email"><a className={linkClass("/admin/email")}>Email</a></Link>
+            <Link href="/admin/dashboard" onClick={handleClick}><a className={linkClass("/admin/dashboard")}>Overview</a></Link>
+            <Link href="/admin/students" onClick={handleClick}><a className={linkClass("/admin/students")}>Students</a></Link>
+            <Link href="/admin/attendance" onClick={handleClick}><a className={linkClass("/admin/attendance")}>Attendance</a></Link>
+            <Link href="/admin/lessons" onClick={handleClick}><a className={linkClass("/admin/lessons")}>Lessons</a></Link>
+            <Link href="/admin/email" onClick={handleClick}><a className={linkClass("/admin/email")}>Email</a></Link>
           </>
         )}
       </nav>
@@ -59,7 +65,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           {/* Mobile Menu Trigger */}
           {currentUser && (
             <div className="md:hidden mr-2">
-              <Sheet>
+              <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
                 <SheetTrigger asChild>
                   <Button variant="ghost" size="icon">
                     <Menu className="h-5 w-5" />
@@ -68,7 +74,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </SheetTrigger>
                 <SheetContent side="left">
                   <div className="flex flex-col space-y-6 mt-6">
-                    <Link href="/">
+                    <Link href="/" onClick={() => setSheetOpen(false)}>
                       <a className="font-serif font-bold text-2xl text-primary tracking-tight">
                         Peer Learning Hub
                       </a>

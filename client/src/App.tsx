@@ -4,6 +4,9 @@ import { queryClient } from "./lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
 import { Layout } from "@/components/layout";
 import { useStore } from "@/lib/store";
+import { AnimatePresence } from "framer-motion";
+import { PageTransition } from "@/components/page-transition";
+
 import LandingPage from "@/pages/landing";
 import AuthPage from "@/pages/auth";
 import StudentDashboard from "@/pages/student-dashboard";
@@ -31,50 +34,65 @@ function ProtectedRoute({
   }
 
   if (role && currentUser.role !== role) {
-    // Redirect to their appropriate dashboard if role mismatch
     if (currentUser.role === "admin") setLocation("/admin/dashboard");
     else setLocation("/student/dashboard");
     return null;
   }
 
-  return <Component />;
+  return (
+    <PageTransition>
+      <Component />
+    </PageTransition>
+  );
 }
 
 function Router() {
+  const [location] = useLocation();
+
   return (
     <Layout>
-      <Switch>
-        <Route path="/" component={LandingPage} />
-        <Route path="/login" component={AuthPage} />
-        <Route path="/register" component={AuthPage} />
-        
-        {/* Student Routes */}
-        <Route path="/student/dashboard">
-          <ProtectedRoute component={StudentDashboard} role="student" />
-        </Route>
-        <Route path="/student/lessons">
-          <ProtectedRoute component={StudentDashboard} role="student" />
-        </Route>
+      <AnimatePresence mode="wait">
+        <Switch location={location} key={location}>
+          <Route path="/">
+            <PageTransition><LandingPage /></PageTransition>
+          </Route>
+          <Route path="/login">
+            <PageTransition><AuthPage /></PageTransition>
+          </Route>
+          <Route path="/register">
+            <PageTransition><AuthPage /></PageTransition>
+          </Route>
+          
+          {/* Student Routes */}
+          <Route path="/student/dashboard">
+            <ProtectedRoute component={StudentDashboard} role="student" />
+          </Route>
+          <Route path="/student/lessons">
+            <ProtectedRoute component={StudentDashboard} role="student" />
+          </Route>
 
-        {/* Admin Routes */}
-        <Route path="/admin/dashboard">
-          <ProtectedRoute component={AdminDashboard} role="admin" />
-        </Route>
-        <Route path="/admin/students">
-          <ProtectedRoute component={AdminStudents} role="admin" />
-        </Route>
-        <Route path="/admin/lessons">
-          <ProtectedRoute component={AdminLessons} role="admin" />
-        </Route>
-        <Route path="/admin/attendance">
-          <ProtectedRoute component={AdminAttendance} role="admin" />
-        </Route>
-        <Route path="/admin/email">
-          <ProtectedRoute component={AdminEmail} role="admin" />
-        </Route>
+          {/* Admin Routes */}
+          <Route path="/admin/dashboard">
+            <ProtectedRoute component={AdminDashboard} role="admin" />
+          </Route>
+          <Route path="/admin/students">
+            <ProtectedRoute component={AdminStudents} role="admin" />
+          </Route>
+          <Route path="/admin/lessons">
+            <ProtectedRoute component={AdminLessons} role="admin" />
+          </Route>
+          <Route path="/admin/attendance">
+            <ProtectedRoute component={AdminAttendance} role="admin" />
+          </Route>
+          <Route path="/admin/email">
+            <ProtectedRoute component={AdminEmail} role="admin" />
+          </Route>
 
-        <Route component={NotFound} />
-      </Switch>
+          <Route>
+             <PageTransition><NotFound /></PageTransition>
+          </Route>
+        </Switch>
+      </AnimatePresence>
     </Layout>
   );
 }

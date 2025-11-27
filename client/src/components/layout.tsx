@@ -7,6 +7,7 @@ import {
   DropdownMenuItem, 
   DropdownMenuTrigger 
 } from "@/components/ui/dropdown-menu";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Menu, User as UserIcon, LogOut, LayoutDashboard, BookOpen, Users, Calendar, Mail } from "lucide-react";
 
@@ -19,36 +20,77 @@ export function Layout({ children }: { children: React.ReactNode }) {
     window.location.href = "/";
   };
 
+  const NavLinks = ({ mobile = false }: { mobile?: boolean }) => {
+    const baseClass = mobile 
+      ? "flex flex-col space-y-4 text-lg font-medium" 
+      : "flex items-center gap-6 text-sm font-medium text-muted-foreground";
+      
+    const linkClass = (path: string) => 
+      location === path 
+        ? "text-foreground font-semibold" 
+        : "text-muted-foreground hover:text-foreground transition-colors";
+
+    return (
+      <nav className={baseClass}>
+        {currentUser?.role === "student" && (
+          <>
+            <Link href="/student/dashboard"><a className={linkClass("/student/dashboard")}>Dashboard</a></Link>
+            <Link href="/student/lessons"><a className={linkClass("/student/lessons")}>Lessons</a></Link>
+          </>
+        )}
+        {currentUser?.role === "admin" && (
+          <>
+            <Link href="/admin/dashboard"><a className={linkClass("/admin/dashboard")}>Overview</a></Link>
+            <Link href="/admin/students"><a className={linkClass("/admin/students")}>Students</a></Link>
+            <Link href="/admin/attendance"><a className={linkClass("/admin/attendance")}>Attendance</a></Link>
+            <Link href="/admin/lessons"><a className={linkClass("/admin/lessons")}>Lessons</a></Link>
+            <Link href="/admin/email"><a className={linkClass("/admin/email")}>Email</a></Link>
+          </>
+        )}
+      </nav>
+    );
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-background font-sans">
       <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container flex h-16 items-center justify-between px-4 md:px-8">
+          
+          {/* Mobile Menu Trigger */}
+          <div className="md:hidden mr-2">
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon">
+                  <Menu className="h-5 w-5" />
+                  <span className="sr-only">Toggle menu</span>
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left">
+                <div className="flex flex-col space-y-6 mt-6">
+                  <Link href="/">
+                    <a className="font-serif font-bold text-2xl text-primary tracking-tight">
+                      Peer Learning Hub
+                    </a>
+                  </Link>
+                  <NavLinks mobile />
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
+
           <Link href="/">
-            <a className="flex items-center gap-2 font-serif font-bold text-xl text-primary tracking-tight">
+            <a className="flex items-center gap-2 font-serif font-bold text-xl text-primary tracking-tight mr-auto md:mr-0">
               <span className="bg-primary text-primary-foreground p-1 rounded-md">PL</span>
-              Peer Learning Hub
+              <span className="hidden md:inline">Peer Learning Hub</span>
             </a>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-muted-foreground">
-            {currentUser?.role === "student" && (
-              <>
-                <Link href="/student/dashboard"><a className={location === "/student/dashboard" ? "text-foreground" : "hover:text-foreground"}>Dashboard</a></Link>
-                <Link href="/student/lessons"><a className={location === "/student/lessons" ? "text-foreground" : "hover:text-foreground"}>Lessons</a></Link>
-              </>
-            )}
-            {currentUser?.role === "admin" && (
-              <>
-                <Link href="/admin/dashboard"><a className={location === "/admin/dashboard" ? "text-foreground" : "hover:text-foreground"}>Overview</a></Link>
-                <Link href="/admin/students"><a className={location === "/admin/students" ? "text-foreground" : "hover:text-foreground"}>Students</a></Link>
-                <Link href="/admin/attendance"><a className={location === "/admin/attendance" ? "text-foreground" : "hover:text-foreground"}>Attendance</a></Link>
-                <Link href="/admin/lessons"><a className={location === "/admin/lessons" ? "text-foreground" : "hover:text-foreground"}>Lessons</a></Link>
-                <Link href="/admin/email"><a className={location === "/admin/email" ? "text-foreground" : "hover:text-foreground"}>Email</a></Link>
-              </>
-            )}
-          </nav>
+          {/* Desktop Nav */}
+          <div className="hidden md:block">
+            <NavLinks />
+          </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 ml-auto md:ml-0">
             {currentUser ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

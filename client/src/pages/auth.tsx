@@ -21,7 +21,7 @@ const loginSchema = z.object({
 
 const registerSchema = z.object({
   fullName: z.string().min(2, "Name is required"),
-  email: z.string().email("Invalid email").optional().or(z.literal("")),
+  email: z.string().email("Invalid email"),
   password: z.string().min(6, "Password must be at least 6 characters"),
   confirmPassword: z.string(),
   level: z.enum(["A1", "A2", "B1"]),
@@ -184,7 +184,7 @@ export default function AuthPage() {
                         name="email"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Email (Optional)</FormLabel>
+                            <FormLabel>Email</FormLabel>
                             <FormControl><Input placeholder="john@example.com" {...field} /></FormControl>
                             <FormMessage />
                           </FormItem>

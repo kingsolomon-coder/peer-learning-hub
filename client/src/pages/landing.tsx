@@ -13,7 +13,7 @@ export default function LandingPage() {
             <div className="flex flex-col justify-center space-y-4">
               <div className="space-y-2">
                 <h1 className="text-3xl font-bold tracking-tighter sm:text-5xl xl:text-6xl/none font-serif text-primary">
-                  Master German with Peer Learning
+                  Master German with Malengo Peer Learning
                 </h1>
                 <p className="max-w-[600px] text-muted-foreground md:text-xl font-light">
                   Join structured A1, A2, and B1 cohorts. Learn together in small buddy groups, track your progress, and achieve fluency.

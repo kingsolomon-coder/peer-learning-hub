@@ -133,7 +133,7 @@ export default function StudentDashboard() {
                     {lesson.resources.length > 0 && (
                       <div className="pt-4 flex flex-wrap gap-2">
                         {lesson.resources.map(res => (
-                          <Button key={res.id} variant="secondary" size="xs" className="h-7 text-xs" asChild>
+                          <Button key={res.id} variant="secondary" size="sm" className="h-7 text-xs" asChild>
                             <a href={res.url} target="_blank" rel="noreferrer">
                               {res.type === 'pdf' ? <FileText className="mr-1 h-3 w-3" /> : <BookOpen className="mr-1 h-3 w-3" />}
                               {res.title}

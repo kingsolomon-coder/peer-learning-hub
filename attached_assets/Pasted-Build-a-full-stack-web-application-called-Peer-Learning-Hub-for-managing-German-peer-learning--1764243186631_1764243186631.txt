@@ -1,0 +1,473 @@
+Build a full-stack web application called **“Peer Learning Hub”** for managing German peer-learning groups (A1, A2, B1). Use:
+- Backend: **Python (Flask or FastAPI)**
+- Database: **SQLite** (via an ORM like SQLAlchemy if you prefer)
+- Frontend: **HTML + CSS + basic JavaScript**, responsive, clean and professional
+- Deployment: must run easily on Replit.
+
+The app will manage:
+- student registration,
+- automatic grouping into buddy groups of up to 5,
+- lessons and PDFs per level,
+- attendance tracking with badges and automatic dropping of inactive students,
+- and email sending to individuals, groups, levels, or all students.
+
+========================================
+1. USER ROLES & AUTHENTICATION
+========================================
+
+Implement two roles:
+1. **Student**
+2. **Admin**
+
+IMPORTANT: There must be **no public “Register as Admin”** form. Admins are created only via a secure backdoor (first admin) and by promotion from existing admins.
+
+Authentication:
+- Students can **register** with:
+  - full name,
+  - optional email,
+  - **password**,
+  - choose their **class level** (A1, A2, or B1),
+  - select or assign a **cohort** (e.g. “WS 2025/26”).
+- If email is provided, store it. If not, mark as **“No email”** in the database and show that text in admin UI.
+- Students log in with:
+  - email + password OR,
+  - if no email, a username/student code + password (you can choose the exact scheme, but it must be consistent).
+- The Student (User) model must have a `role` field, at least `"student"` or `"admin"`.
+
+Admin creation and protection:
+- There should be **no** public admin registration page.
+- There should be:
+  - a **Student Registration** page,
+  - a **Student Login** page,
+  - an **Admin Login** page.
+- On startup, if the database contains **no user with role = "admin"**:
+  - read `ADMIN_EMAIL` and `ADMIN_PASSWORD` from environment variables,
+  - create an admin user with:
+    - email = `ADMIN_EMAIL`,
+    - password = `ADMIN_PASSWORD` (hashed),
+    - role = `"admin"`.
+- Only admins can create or remove other admins:
+  - Provide an **admin-only “User Management / Admin Management”** page where an admin can:
+    - see all users with their roles,
+    - promote a student to admin (set role = "admin"),
+    - demote an admin to student (set role = "student"),
+    - but prevent demoting the **last remaining admin** so the system always has at least one admin.
+- Protect admin-only pages so that:
+  - only users with `role = "admin"` can access admin routes,
+  - students cannot access admin data or other students’ dashboards.
+
+========================================
+2. DATA MODELS
+========================================
+
+Create at least these tables (you can refine fields, but keep these concepts):
+
+1. **Student**
+   - id
+   - full_name
+   - email (nullable)
+   - password_hash
+   - role ("student" or "admin"; admins can also be in the Student table or in a separate User table if you prefer, but they must have roles)
+   - level (A1, A2, B1) — for admins this can be null or optional
+   - cohort (text, e.g. “WS 2025/26”)
+   - group_id (foreign key to BuddyGroup, nullable)
+   - is_active (boolean, default true; false means dropped/inactive and cannot log in as a normal student)
+   - dropped_reason (nullable text, e.g. "self-deregistered", "low attendance")
+
+2. **BuddyGroup**
+   - id
+   - name or code (e.g. “A1-G1”, “B1-G3”)
+   - level (A1, A2, B1)
+   - cohort
+   - relation: up to **5 students** per group
+
+3. **Lesson**
+   - id
+   - level (A1, A2, B1)
+   - cohort
+   - date
+   - title (e.g. “Trennbare Verben”)
+   - description / notes
+   - main_link (URL; link for next lesson, Zoom/Meet, or main lesson video)
+   - relation to attachments (see LessonResource)
+
+4. **LessonResource**
+   - id
+   - lesson_id (foreign key to Lesson)
+   - type (“pdf” or “link”)
+   - title
+   - url_or_path (either external URL or local file path under `/uploads/lessons/`)
+
+5. **Attendance**
+   - id
+   - student_id
+   - lesson_id
+   - status (e.g. “present” / “absent”)
+   - timestamp or implicitly defined by the lesson date
+
+6. **EmailLog** (optional but helpful)
+   - id
+   - subject
+   - body
+   - recipients (store as text, e.g. comma-separated list or summary string)
+   - sent_at (timestamp)
+
+========================================
+3. GROUPING LOGIC (BUDDIES OF 5)
+========================================
+
+Automatic assignment on registration:
+- When a new active student registers:
+  - place them into a **BuddyGroup** based on their **level** and **cohort**.
+  - each group can have up to **5 active students**.
+  - If all groups for that level+cohort already have 5 active students, create a new group with a new code (e.g. “A1-G3”).
+- Buddy groups can have fewer than 5 students if the cohort is not full yet.
+
+Manual control (admin):
+- In the admin panel, allow the Admin to:
+  - view all groups with their members,
+  - **manually move** a student from one group to another,
+  - rename groups and create/delete groups (only delete empty groups).
+- If a student is dropped (is_active = false), they should be automatically **removed from their group** (group_id set to null).
+
+========================================
+4. ATTENDANCE, BADGES & DROPPING RULE
+========================================
+
+Attendance:
+- For each lesson, attendance is tracked per student.
+- Admin selects a lesson and sees a list of **active** students for that lesson’s level+cohort with simple **Present / Absent** checkboxes.
+- Default status can be “absent” until the Admin ticks present.
+- Allow the Admin to **edit past attendance** for corrections.
+
+Attendance percentage:
+- For each student, compute:
+  `attendance_percentage = (number_of_present_lessons_for_student / total_lessons_for_student_level_and_cohort) * 100`
+- Total lessons = count of all lessons for that student’s level+cohort that are scheduled so far (or only those up to current date).
+
+Badges:
+- Use these badge rules:
+  - **Gold**: attendance ≥ 90%
+  - **Silver**: attendance between 75% and 89% (inclusive)
+  - **Bronze**: attendance between 50% and 74% (inclusive)
+  - **Black**: attendance < 50%
+- You can compute this dynamically when displaying the dashboard.
+- Display badges with colored labels/chips in the UI.
+
+Automatic dropping rule (very important):
+- Implement logic that **automatically drops a student** if their attendance becomes extremely low:
+  - After each time attendance is saved for a lesson, for each student:
+    - Consider only the **last 5 lessons** for that student’s level+cohort (in date order, up to the current lesson).
+    - If the student has attendance records for at least 5 lessons, and in those last 5 lessons their attendance percentage is **below 10%** (practically, they are absent on at least 5 out of 5):
+      - Mark `is_active = false` for that student.
+      - Set `dropped_reason = "low attendance"`.
+      - Remove them from any BuddyGroup (set `group_id = null`).
+- When a student is `is_active = false`:
+  - They should **not** be included in future group assignments or attendance lists.
+  - When they try to log in, they can either be blocked with a message like “You have been dropped due to low attendance. Please register again if you wish to rejoin.” or simply disallow login.
+  - If they want to come back, they must **register again as a new student** (new record).
+
+Manual deregistration / dropping:
+- In the Students Management page, allow an admin to manually:
+  - set a student’s `is_active = false` (deregister),
+  - optionally fill `dropped_reason = "self-deregistered"` or similar,
+  - remove them from their group.
+- Make sure inactive students cannot access the student dashboard anymore.
+
+CSV Export:
+- Admin can export attendance data as CSV:
+  - Choose one level and cohort.
+  - CSV rows = students (active and/or inactive, you can provide a filter),
+  - Columns = student name, email, then each lesson date with P/A (present/absent).
+
+========================================
+5. LESSONS & MATERIALS
+========================================
+
+Admin features for lessons:
+- Admin can **create, edit, and delete** Lessons for each level and cohort.
+- A Lesson has:
+  - Level (A1/A2/B1),
+  - Cohort,
+  - Date,
+  - Title,
+  - Description/notes,
+  - Main lesson link (URL),
+  - Attachments (LessonResource records):
+    - Upload small PDFs to server (e.g. `/uploads/lessons/`) and store the file path,
+    - Or specify external URLs (e.g. Google Drive links).
+- In admin view, show lessons in a table filtered by cohort and level.
+- When editing a lesson, admins must be able to:
+  - change the **date** (which will automatically affect which lesson is considered “next upcoming”),
+  - change the **main link**,
+  - add or remove PDF uploads and link resources.
+
+Student view of lessons:
+- Each student should see:
+  - **Next Lesson** for their level+cohort:
+    - next upcoming lesson by date (in the future),
+    - show date, title, description, main link, and PDFs.
+  - **Past Lessons**:
+    - list of past lessons for their level+cohort, sorted by date (most recent first),
+    - show title, date, main link, PDFs.
+
+========================================
+6. EMAIL SENDING SYSTEM
+========================================
+
+Use a simple SMTP system with environment variables:
+- Environment variables:
+  - `SMTP_HOST`
+  - `SMTP_PORT`
+  - `SMTP_USER`
+  - `SMTP_PASSWORD`
+  - `FROM_EMAIL`
+
+Admin Email UI:
+- Admin-only “Email” section with:
+  - Filters for recipients:
+    - Single student (choose from dropdown),
+    - Entire buddy group (choose group),
+    - Entire class level (A1/A2/B1) for a selected cohort,
+    - Everyone (all **active** students).
+  - Subject field.
+  - Message body (plain text is enough).
+- Handle students with no email:
+  - They appear in lists but are **skipped when sending**.
+  - Display a note like “X students have no email and will not receive this message.”
+- Store a record in `EmailLog` for each sending action.
+- Show a simple list of previously sent emails in admin panel (subject, date, approximate recipient count).
+
+========================================
+7. COHORTS / TERMS
+========================================
+
+Add a **cohort** concept (e.g. “WS 2025/26”):
+- Students, BuddyGroups, Lessons, and Attendance all belong to a given cohort.
+- Admin can:
+  - Filter nearly all admin lists by cohort (and by level).
+  - Create new cohorts (simple text fields is enough).
+
+This lets the app handle multiple generations/semesters without mixing data.
+
+========================================
+8. UI / PAGE FLOW
+========================================
+
+Design a simple, clean, mobile-friendly UI with the following pages and flows.
+
+A) General Layout:
+- Use a top navigation bar:
+  - Left: app title “Peer Learning Hub”.
+  - Right (for logged-in users):
+    - For students: “Dashboard”, “Lessons”, “Profile”, “Logout”.
+    - For admins: “Admin Dashboard”, “Students”, “Groups”, “Lessons”, “Attendance”, “Email”, “Export”, “Logout”.
+- Pages should be responsive and readable on mobile.
+
+B) Public pages (before login):
+
+1. **Landing Page**
+   - Short explanation: “Platform for German peer-learning groups A1, A2, B1.”
+   - Buttons:
+     - “Student Login”
+     - “Student Registration”
+     - “Admin Login”
+
+2. **Student Registration Page**
+   - Form fields:
+     - Full Name (required)
+     - Email (optional)
+     - Password + Confirm Password
+     - Select Level (A1, A2, B1)
+     - Select or choose Cohort (dropdown or simple field, e.g. default “Current Cohort”)
+   - On submit:
+     - Create Student as active (`is_active = true`, `role = "student"`),
+     - Automatically assign to a BuddyGroup (group of up to 5 active students in the same level+cohort),
+     - Redirect to Student Dashboard.
+
+3. **Login Pages**
+   - Student login:
+     - Email/username,
+     - Password.
+   - If a student is inactive (`is_active = false`), show a friendly message like:
+     - “You are currently not active in the program. If you wish to rejoin, please register again or contact the admin.”
+   - Admin login:
+     - Admin email/username,
+     - Password.
+   - Show clear errors on invalid login.
+
+C) Student area:
+
+1. **Student Dashboard**
+   - Show:
+     - “Welcome, [Name]”
+     - Level and Cohort (e.g. “A2, WS 2025/26”)
+     - Buddy group:
+       - Group name/code,
+       - List of group members (names).
+     - Attendance box:
+       - Attendance %,
+       - Badge (Gold/Silver/Bronze/Black) as a colored label with text.
+   - **“Next Lesson”** box:
+     - Show the next upcoming Lesson for that level+cohort:
+       - Date,
+       - Title,
+       - Main Link (clickable),
+       - List of PDFs/attachments (with view/download links).
+   - **Quick link** to “View all lessons”.
+
+2. **Student Lessons Page**
+   - Display two sections:
+     - **Upcoming Lessons**:
+       - List of all future lessons for that level+cohort (date, title, link).
+     - **Past Lessons**:
+       - List of all past lessons for that level+cohort.
+   - For each lesson, show:
+     - Date
+     - Title
+     - Short description
+     - Main lesson link
+     - Attached PDFs
+
+3. **Student Profile Page**
+   - Show:
+     - Name,
+     - Email (or “No email provided”),
+     - Level,
+     - Cohort,
+     - Group.
+   - Option to change password.
+   - Admin-only fields (level, cohort, group, active/inactive, role) must NOT be editable by the student.
+
+D) Admin area:
+
+1. **Admin Dashboard**
+   - Overview cards:
+     - Total active students.
+     - Total inactive/dropped students.
+     - Number of cohorts.
+     - Number of groups by level.
+     - Overall attendance average (optional).
+   - Quick links to:
+     - “Manage Students”
+     - “Manage Lessons”
+     - “Record Attendance”
+     - “Send Email”
+     - “Exports”
+
+2. **Students Management Page**
+   - Table of students with filters for:
+     - Cohort,
+     - Level,
+     - Group,
+     - Active / Inactive.
+   - Columns:
+     - Name,
+     - Email (or “No email” in grey),
+     - Level,
+     - Cohort,
+     - Group,
+     - Role (student/admin),
+     - Active/Inactive status,
+     - Attendance %,
+     - Badge color.
+   - Actions per student:
+     - Edit student:
+       - change level,
+       - change cohort,
+       - change group,
+       - set active/inactive,
+       - optionally set dropped_reason.
+     - Promote/demote admin:
+       - toggle role between “student” and “admin” (but do not allow demotion of the last admin).
+     - View detailed attendance (optional).
+   - Ensure level/group changes automatically update grouping logic consistency.
+
+3. **Groups Management Page**
+   - List all BuddyGroups filtered by cohort and level.
+   - For each group:
+     - Name/code,
+     - Level, Cohort,
+     - List of **active** members (names and emails),
+     - Member count.
+   - Actions:
+     - Rename group,
+     - Move a student to another group (via dropdown),
+     - Create new empty group,
+     - Delete empty group.
+
+4. **Lessons Management Page (Admin)**
+   - Table of lessons with filter by cohort and level.
+   - Columns: Date, Title, Level, Cohort, number of attachments.
+   - Actions:
+     - Add new lesson (with date, title, description, main link, attachments),
+     - Edit lesson (including changing date, main link, and PDFs/links),
+     - Delete lesson.
+   - When editing, allow adding/removing PDF uploads or external link resources.
+   - The “upcoming lesson” for students is always determined from this data (next lesson by date).
+
+5. **Attendance Page (Admin)**
+   - First step: Admin selects:
+     - Cohort,
+     - Level,
+     - Lesson (by date and title).
+   - Then show a checklist table:
+     - Rows = **active** students of that level+cohort.
+     - Columns:
+       - Name,
+       - Email,
+       - Present (checkbox).
+   - Admin can tick/untick Present and save.
+   - After saving:
+     - attendance % and badges should reflect the new data,
+     - the automatic dropping rule should be evaluated (students may be auto-marked inactive if <10% attendance in the last 5 lessons).
+
+6. **Email Page (Admin)**
+   - UI to choose recipient type:
+     - Single student,
+     - Buddy group,
+     - Entire level (for selected cohort),
+     - Everyone (all **active** students in selected cohort, or all cohorts).
+   - Once a type is selected:
+     - Show corresponding dropdowns (e.g. choose level, choose group, or “all”).
+   - Fields:
+     - Subject,
+     - Message body (plain text).
+   - On send:
+     - Use SMTP credentials from environment variables,
+     - Skip students with no email but show a note like:
+       “X students have no email and did not receive this message.”
+     - Log the email in `EmailLog`.
+   - Also show a simple table of previous emails sent (subject, date/time, recipient type).
+
+7. **Export Page (Admin)**
+   - Allow admin to:
+     - Select cohort and level.
+     - Click “Export Attendance CSV”.
+   - Generate and download a CSV with:
+     - One student per row (with option to include/exclude inactive),
+     - Columns: Student name, email, then each lesson date with P/A.
+
+========================================
+9. TECHNICAL & CODE QUALITY
+========================================
+
+- Use password hashing (e.g. Werkzeug or similar).
+- Protect admin routes so only Admin role can access them.
+- Students should only access their own dashboard and profile.
+- Organize the code clearly:
+  - Separate models, routes/views, templates, static files (CSS/JS).
+- Add a clear **README.md** with:
+  - How to run the app on Replit,
+  - How to initialize the database,
+  - How to set SMTP environment variables and `ADMIN_EMAIL` / `ADMIN_PASSWORD`,
+  - How the automatic dropping rule works,
+  - How to create/promote/demote admins from the admin panel.
+
+The final result should be a working, professional web app that:
+- lets students register and automatically get a buddy group of up to five members,
+- shows each student their group, level, cohort, lessons, and attendance badge,
+- automatically drops students who are extremely inactive (below 10% in the last 5 lessons) so they must register again,
+- lets admins manage students, admins, groups, lessons (including PDFs and dates), attendance, and emails,
+- supports multiple cohorts over time,
+- and can run online on Replit as a self-sustaining, easy-to-use platform.

@@ -21,10 +21,10 @@ export default function LandingPage() {
               </div>
               <div className="flex flex-col gap-2 min-[400px]:flex-row">
                 <Link href="/register">
-                  <Button size="lg" className="px-8">Join a Cohort</Button>
+                  <Button size="lg" className="px-8">Get Started</Button>
                 </Link>
                 <Link href="/login">
-                  <Button size="lg" variant="outline" className="px-8">Student Login</Button>
+                  <Button size="lg" variant="outline" className="px-8">Login</Button>
                 </Link>
               </div>
             </div>

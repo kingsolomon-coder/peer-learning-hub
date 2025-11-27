@@ -32,10 +32,12 @@ const registerSchema = z.object({
 });
 
 export default function AuthPage() {
-  const [_, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const { login, registerStudent, cohorts } = useStore();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState<"login" | "register" | "admin">("login");
+  const [activeTab, setActiveTab] = useState<"login" | "register" | "admin">(
+    location === "/register" ? "register" : "login"
+  );
 
   const loginForm = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),

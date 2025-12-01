@@ -11,6 +11,7 @@ export interface User {
   id: string;
   fullName: string;
   email?: string;
+  password: string;
   role: Role;
   level?: Level;
   cohort?: string;
@@ -62,6 +63,7 @@ const INITIAL_USERS: User[] = [
     id: "admin-ksolomon",
     fullName: "Ksolomon",
     email: "ksolomon910@gmail.com",
+    password: "124578",
     role: "admin",
     isActive: true,
   },
@@ -69,6 +71,7 @@ const INITIAL_USERS: User[] = [
     id: "s1",
     fullName: "Hans Mueller",
     email: "hans@test.com",
+    password: "password123",
     role: "student",
     level: "A1",
     cohort: "WS 2025/26",
@@ -80,6 +83,7 @@ const INITIAL_USERS: User[] = [
     id: "s2",
     fullName: "Sophie Wagner",
     email: "sophie@test.com",
+    password: "password123",
     role: "student",
     level: "A1",
     cohort: "WS 2025/26",
@@ -91,6 +95,7 @@ const INITIAL_USERS: User[] = [
     id: "s3",
     fullName: "Lukas Schmidt",
     email: "lukas@test.com",
+    password: "password123",
     role: "student",
     level: "A1",
     cohort: "WS 2025/26",
@@ -102,6 +107,7 @@ const INITIAL_USERS: User[] = [
     id: "s4",
     fullName: "Maria Weber",
     email: "maria@test.com",
+    password: "password123",
     role: "student",
     level: "A2",
     cohort: "WS 2025/26",
@@ -160,7 +166,7 @@ interface AppState {
   attendance: AttendanceRecord[];
   cohorts: string[];
 
-  login: (emailOrId: string, role: Role) => boolean;
+  login: (emailOrId: string, password: string, role: Role) => boolean;
   logout: () => void;
   registerStudent: (user: Omit<User, "id" | "role" | "isActive" | "groupId">) => void;
   updateUser: (id: string, data: Partial<User>) => void;
@@ -184,9 +190,11 @@ export const useStore = create<AppState>()(
       attendance: INITIAL_ATTENDANCE,
       cohorts: INITIAL_COHORTS,
 
-      login: (emailOrId, role) => {
+      login: (emailOrId, password, role) => {
         const user = get().users.find(u => 
-          (u.email === emailOrId || u.id === emailOrId) && u.role === role
+          (u.email === emailOrId || u.id === emailOrId) && 
+          u.role === role &&
+          u.password === password
         );
         if (user && user.isActive) {
           set({ currentUser: user });

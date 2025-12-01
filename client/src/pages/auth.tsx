@@ -62,7 +62,7 @@ export default function AuthPage() {
   });
 
   const onLogin = (data: z.infer<typeof loginSchema>) => {
-    const success = login(data.email, "student");
+    const success = login(data.email, data.password, "student");
     if (success) {
       toast({ title: "Welcome back!", description: "Logged in successfully." });
       setLocation("/student/dashboard");
@@ -72,7 +72,7 @@ export default function AuthPage() {
   };
 
   const onAdminLogin = (data: z.infer<typeof loginSchema>) => {
-    const success = login(data.email, "admin");
+    const success = login(data.email, data.password, "admin");
     if (success) {
       toast({ title: "Admin Access", description: "Welcome, Administrator." });
       setLocation("/admin/dashboard");
@@ -85,6 +85,7 @@ export default function AuthPage() {
     registerStudent({
       fullName: data.fullName,
       email: data.email || undefined,
+      password: data.password,
       level: data.level,
       cohort: data.cohort,
     });
